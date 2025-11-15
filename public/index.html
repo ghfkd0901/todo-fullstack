@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Todo 리스트 - 풀스택 연습</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        background: #111;
+        color: #eee;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      header {
+        width: 100%;
+        height: 56px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #000;
+        margin-bottom: 24px;
+      }
+
+      header .title {
+        font-weight: 700;
+        font-size: 18px;
+      }
+
+      main {
+        width: 100%;
+        max-width: 600px;
+        padding: 0 16px 32px;
+      }
+
+      h1 {
+        margin: 0 0 8px 0;
+        font-size: 22px;
+      }
+
+      p.desc {
+        margin: 0 0 16px 0;
+        font-size: 13px;
+        color: #aaa;
+      }
+
+      .todo-input-row {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+
+      .todo-input-row input {
+        flex: 1;
+        padding: 8px 10px;
+        border-radius: 4px;
+        border: 1px solid #444;
+        background: #1c1c1c;
+        color: #eee;
+        font-size: 14px;
+      }
+
+      .todo-input-row button {
+        padding: 8px 14px;
+        border-radius: 4px;
+        border: none;
+        cursor: pointer;
+        background: #e50914;
+        color: #fff;
+        font-weight: 600;
+        font-size: 14px;
+      }
+
+      .todo-input-row button:hover {
+        background: #f6121d;
+      }
+
+      ul.todo-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      li.todo-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #222;
+        padding: 8px 10px;
+        border-radius: 6px;
+      }
+
+      .todo-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .todo-text {
+        font-size: 14px;
+      }
+
+      .todo-text.done {
+        text-decoration: line-through;
+        color: #888;
+      }
+
+      .todo-actions {
+        display: flex;
+        gap: 8px;
+      }
+
+      .todo-actions button {
+        border: none;
+        border-radius: 4px;
+        padding: 4px 8px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+
+      .btn-delete {
+        background: #444;
+        color: #fff;
+      }
+
+      .btn-delete:hover {
+        background: #ff4c4c;
+      }
+
+      .status {
+        margin-top: 16px;
+        font-size: 12px;
+        color: #aaa;
+      }
+    </style>
+
+    <!-- React 18 CDN -->
+    <script
+      src="https://unpkg.com/react@18/umd/react.development.js"
+      crossorigin
+    ></script>
+    <script
+      src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"
+      crossorigin
+    ></script>
+
+    <!-- JSX를 위해 Babel 사용 -->
+    <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="title">Todo 리스트 (React + Express)</div>
+    </header>
+    <main id="root"></main>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+
+      function App() {
+        const [todos, setTodos] = useState([]);
+        const [newText, setNewText] = useState("");
+        const [status, setStatus] = useState("초기화 중...");
+
+        // 첫 렌더링 시 Todo 목록 로드
+        useEffect(() => {
+          loadTodos();
+        }, []);
+
+        async function loadTodos() {
+          try {
+            setStatus("서버에서 Todo 목록을 불러오는 중...");
+            const res = await fetch("/api/todos");
+            const data = await res.json();
+            setTodos(data);
+            setStatus("완료: Todo 목록을 불러왔습니다.");
+          } catch (err) {
+            console.error(err);
+            setStatus("에러: Todo 목록을 불러오지 못했습니다.");
+          }
+        }
+
+        async function addTodo() {
+          const text = newText.trim();
+          if (!text) {
+            setStatus("경고: 내용이 비어 있습니다.");
+            return;
+          }
+
+          try {
+            setStatus("새 Todo 추가 중...");
+            const res = await fetch("/api/todos", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ text }),
+            });
+
+            if (!res.ok) {
+              const error = await res.json();
+              throw new Error(error.error || "추가 실패");
+            }
+
+            setNewText("");
+            await loadTodos();
+          } catch (err) {
+            console.error(err);
+            setStatus("에러: Todo 추가 실패 - " + err.message);
+          }
+        }
+
+        async function toggleTodo(todo) {
+          try {
+            setStatus(`Todo 상태 변경 중... (id=${todo.id})`);
+            const res = await fetch(`/api/todos/${todo.id}`, {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ completed: !todo.completed }),
+            });
+
+            if (!res.ok) {
+              const error = await res.json();
+              throw new Error(error.error || "수정 실패");
+            }
+
+            await loadTodos();
+          } catch (err) {
+            console.error(err);
+            setStatus("에러: Todo 상태 변경 실패 - " + err.message);
+          }
+        }
+
+        async function deleteTodo(id) {
+          try {
+            setStatus(`Todo 삭제 중... (id=${id})`);
+            const res = await fetch(`/api/todos/${id}`, {
+              method: "DELETE",
+            });
+
+            if (!res.ok && res.status !== 204) {
+              const error = await res.json();
+              throw new Error(error.error || "삭제 실패");
+            }
+
+            await loadTodos();
+          } catch (err) {
+            console.error(err);
+            setStatus("에러: Todo 삭제 실패 - " + err.message);
+          }
+        }
+
+        function handleKeyDown(e) {
+          if (e.key === "Enter") {
+            addTodo();
+          }
+        }
+
+        return (
+          <div>
+            <h1>나의 Todo 리스트</h1>
+            <p className="desc">
+              이 페이지는 <strong>React(프론트엔드)</strong>와{" "}
+              <strong>Express(백엔드)</strong>가 함께 동작하는
+              <br />
+              가장 기본적인 <strong>풀스택 Todo 예제</strong>입니다.
+            </p>
+
+            <div className="todo-input-row">
+              <input
+                type="text"
+                placeholder="할 일을 입력하고 Enter 또는 추가 버튼을 눌러보세요"
+                value={newText}
+                onChange={(e) => setNewText(e.target.value)}
+                onKeyDown={handleKeyDown}
+              />
+              <button onClick={addTodo}>추가</button>
+            </div>
+
+            <ul className="todo-list">
+              {todos.map((todo) => (
+                <li key={todo.id} className="todo-item">
+                  <div className="todo-left">
+                    <input
+                      type="checkbox"
+                      checked={todo.completed}
+                      onChange={() => toggleTodo(todo)}
+                    />
+                    <span
+                      className={
+                        "todo-text" + (todo.completed ? " done" : "")
+                      }
+                    >
+                      {todo.text}
+                    </span>
+                  </div>
+                  <div className="todo-actions">
+                    <button
+                      className="btn-delete"
+                      onClick={() => deleteTodo(todo.id)}
+                    >
+                      삭제
+                    </button>
+                  </div>
+                </li>
+              ))}
+              {todos.length === 0 && (
+                <li className="todo-item">
+                  <span className="todo-text">아직 Todo가 없습니다.</span>
+                </li>
+              )}
+            </ul>
+
+            <div className="status">{status}</div>
+          </div>
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
